@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اقرأ وأسمعك</title>
+<meta name="claude:search" content="تطبيق تعليمي لتدريب طلبة الصف السابع على القراءة الجهرية في دروس القراءة من كتاب لغتي الجميلة، يبدأ بصفحة غلاف ملوّنة فيها تعليمات الدخول والخروج. يعرض نصًا مشكولًا، ويستمع لقراءة الطالب ويعطيه ملاحظات أثناء القراءة، ثم يلوّن الكلمات الصحيحة والخاطئة ويحسب الدقة والكلمات في الدقيقة. يشبه مدرب القراءة أو اختبار الطلاقة القرائية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: مرح ومشجّع، لطالب في الثانية عشرة
+   IDEA: كتاب قراءة ملوّن يفتح غلافه ثم صفحته
+   PICTURE: كتاب مفتوح تخرج منه موجات صوت ملوّنة على الغلاف؛ داخل التطبيق: النص الكبير يتلوّن كلمة كلمة
+   COLOUR and TYPE: خلفية بقع ملوّنة (فيروزي، برتقالي، بنفسجي، أصفر، وردي)، ورقة بيضاء؛ Amiri للنص، Tajawal للواجهة
+   LAYOUT: غلاف بشاشة كاملة ثم شاشة القراءة: النص، الملاحظات الحية، الأزرار، النتيجة */
+:root{color-scheme:light;--bg:#fbf9ff;--paper:#ffffff;--ink:#2b2b3c;--mute:#6b6b80;--main:#7c5cd6;--teal:#5ccfc0;--orange:#ffab70;--pink:#f59ac4;--yellow:#fde68a;--okc:#0f766e;--okbg:#d9f7ef;--red:#c0264d;--redbg:#ffe8ec;--line:#ece6f7}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:17px/1.6 Tajawal,system-ui,sans-serif;overflow-x:clip;min-height:100vh;background:radial-gradient(40vw 40vw at 90% 5%,#5ccfc026,transparent 70%),radial-gradient(45vw 45vw at 5% 30%,#ffab7026,transparent 70%),radial-gradient(40vw 40vw at 80% 75%,#f59ac422,transparent 70%),radial-gradient(40vw 40vw at 15% 95%,#fde68a40,transparent 70%),var(--bg);background-attachment:fixed}
+button,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.btn{border:0;border-radius:999px;padding:12px 24px;min-height:48px;font-weight:800;cursor:pointer;color:#fff;background:linear-gradient(90deg,#9b7ff0,#f59ac4);display:inline-flex;gap:10px;align-items:center;justify-content:center}
+.btn.ghost{background:var(--paper);color:var(--main);border:2px solid var(--main)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<script>
+/* نسخة تعمل محليًا: ميكروفون المتصفح ونطقه بدل خدمات Claude */
+window.claude={use:async n=>{
+ if(n==='dictation'){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  let r=null,P=()=>{},F=()=>{},S=()=>{},want=false;
+  const mk=()=>{r=new SR();r.lang='ar-SA';r.continuous=true;r.interimResults=true;
+   r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)F({text:x[0].transcript});else it+=x[0].transcript;}if(it)P({text:it});};
+   r.onend=()=>{if(want){try{r.start()}catch(e){want=false;S({state:'idle',reason:'stopped'})}}else S({state:'idle',reason:'stopped'});};
+   r.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){want=false;S({state:'idle',reason:'not_granted'});}};};
+  return {start(){mk();want=true;try{r.start();S({state:'listening'});return Promise.resolve()}catch(e){want=false;return Promise.reject({code:'failed'})}},
+   stop(){want=false;return new Promise(res=>{if(!r)return res();const o=r.onend;r.onend=()=>{o&&o();res()};try{r.stop()}catch(e){res()}})},
+   onPartial(f){P=f},onFinal(f){F=f},onState(f){S=f}};
+ }
+ if(n==='tts'){
+  if(!window.speechSynthesis)return null;
+  return {speak(t,o={}){return new Promise((res,rej)=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ar-SA';u.rate=o.rate||.85;
+   const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;u.onend=res;u.onerror=e=>rej({code:'failed'});speechSynthesis.speak(u);})},stop(){speechSynthesis.cancel()}};
+ }
+ return null;
+}};
+</script>
+
+<style>
+#cover{min-height:100vh;display:grid;place-items:center;padding:28px max(5vw,16px)}
+.cv{max-width:1000px;width:100%;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:center}
+.grade{display:inline-block;background:var(--paper);border-radius:999px;padding:4px 14px;font-weight:500;font-size:14px;color:var(--main);border:1px solid var(--line)}
+.cv h1{font:800 clamp(44px,8vw,76px)/1.25 Tajawal,'Segoe UI',Tahoma,sans-serif;margin:12px 0 8px;color:var(--main);letter-spacing:0;padding-bottom:10px;border-bottom:8px solid;border-image:linear-gradient(90deg,var(--teal),var(--yellow),var(--orange),var(--pink),var(--main)) 1;display:inline-block}
+.cv .lead{font-size:19px;margin:0 0 20px;color:var(--mute)}
+.art{width:100%;height:auto}
+.wave{animation:w 2.4s ease-in-out infinite;transform-origin:center}.wave:nth-of-type(2){animation-delay:.3s}.wave:nth-of-type(3){animation-delay:.6s}
+@keyframes w{50%{opacity:.35;transform:scale(.94)}}
+.how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 22px}
+.box{background:#ffffffd9;border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 8px 20px -16px #0003}
+.box h2{margin:0 0 6px;font-size:17px}
+.box ol{margin:0;padding-inline-start:20px;font-size:15px}
+.in{background:#effbf9}.out{background:#fff6ee}.in h2{color:#14998a}.out h2{color:#d9733a}
+.name{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.name input{flex:1 1 200px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--paper);padding:10px 14px;font:16px Tajawal;color:var(--ink)}
+@media(max-width:760px){.cv{grid-template-columns:1fr}.art{max-width:340px;margin:auto;order:-1}.how{grid-template-columns:1fr}}
+</style>
+<section id="cover" aria-labelledby="h1">
+ <div class="cv">
+  <div>
+   <span class="grade">لغتي الجميلة · الصف السابع</span>
+   <h1 id="h1">اقرأ وأسمعك</h1>
+   <p class="lead">مدرّبك الشخصي في القراءة الجهرية: اقرأ بصوتك، وسأسمعك وأرشدك كلمة كلمة.</p>
+   <div class="how">
+    <div class="box in"><h2>للدخول</h2><ol><li>اكتب اسمك.</li><li>اضغط «ادخل إلى القراءة».</li><li>اختر النص، ثم اضغط «ابدأ القراءة» واسمح باستخدام الميكروفون.</li></ol></div>
+    <div class="box out"><h2>للخروج</h2><ol><li>اضغط «أنهيت القراءة» لترى نتيجتك.</li><li>اضغط «خروج» أعلى الصفحة.</li><li>ستعود إلى الغلاف، ومعك ملخّص آخر محاولة.</li></ol></div>
+   </div>
+   <div class="name"><input id="who" placeholder="اسم الطالب" aria-label="اسم الطالب" autocomplete="off"><button class="btn" id="enter">ادخل إلى القراءة</button></div>
+   <p id="last" class="lead" style="font-size:15px" hidden></p>
+  </div>
+  <svg class="art" viewBox="0 0 400 340" role="img" aria-label="كتاب مفتوح تخرج منه موجات صوت ملوّنة">
+   <ellipse cx="200" cy="300" rx="160" ry="18" fill="#0002"/>
+   <path d="M40 120 Q120 90 200 125 L200 290 Q120 255 40 285Z" fill="#fff" stroke="#6a3fd6" stroke-width="4"/>
+   <path d="M360 120 Q280 90 200 125 L200 290 Q280 255 360 285Z" fill="#fff" stroke="#6a3fd6" stroke-width="4"/>
+   <path d="M40 120 Q120 90 200 125 L200 290 Q120 255 40 285Z" fill="#14b8a6" opacity=".12"/>
+   <path d="M360 120 Q280 90 200 125 L200 290 Q280 255 360 285Z" fill="#f97316" opacity=".12"/>
+   <g stroke-width="7" stroke-linecap="round">
+    <path d="M70 160 Q120 145 175 165" stroke="#14b8a6"/><path d="M70 190 Q120 175 175 195" stroke="#facc15"/><path d="M70 220 Q120 205 175 225" stroke="#ec4899"/>
+    <path d="M225 165 Q280 145 330 160" stroke="#f97316"/><path d="M225 195 Q280 175 330 190" stroke="#6a3fd6"/><path d="M225 225 Q280 205 330 220" stroke="#14b8a6"/>
+   </g>
+   <g fill="none" stroke-linecap="round" stroke-width="8">
+    <path class="wave" d="M160 80 Q200 50 240 80" stroke="#ec4899"/>
+    <path class="wave" d="M135 55 Q200 10 265 55" stroke="#f97316"/>
+    <path class="wave" d="M110 30 Q200 -30 290 30" stroke="#6a3fd6"/>
+   </g>
+  </svg>
+ </div>
+</section>
+
+<style>
+#app header{padding:18px max(5vw,16px) 6px;max-width:1000px;margin:auto;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+#app h2.t{margin:0;font:800 clamp(26px,4vw,36px)/1.1 Tajawal;color:var(--main)}
+#hi{color:var(--mute);font-size:15px}
+select{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-size:16px}
+main{max-width:1000px;margin:auto;padding:8px max(5vw,16px) 40px}
+.sheet{position:sticky;top:0;z-index:5;max-height:46vh;overflow-y:auto;overscroll-behavior:contain;background:var(--paper);border-radius:20px;padding:clamp(20px,4vw,40px);box-shadow:0 16px 40px -22px #0007;border-top:8px solid;border-image:linear-gradient(90deg,var(--teal),var(--yellow),var(--orange),var(--pink),var(--main)) 1}
+.ttl{font:700 clamp(22px,3vw,28px)/1.3 Amiri,serif;margin:0 0 6px;color:var(--main)}
+#text{font:400 clamp(24px,3.6vw,34px)/2 Amiri,serif;margin:0;color:#1d1d2b}
+.w{display:inline;padding:2px 3px;border-radius:6px;cursor:pointer;transition:background .25s}
+.w:hover{background:var(--line)}
+.w.now{background:#fff1c2;box-shadow:0 3px 0 var(--orange)}
+.w.ok{background:var(--okbg);color:var(--okc)}
+.w.bad{background:var(--redbg);color:var(--red);text-decoration:underline wavy var(--red) 1px;text-underline-offset:8px}
+.note{font-size:13px;color:var(--mute);margin:14px 0 0}
+#coach{display:flex;gap:12px;align-items:flex-start;margin:18px 0 0;background:var(--paper);border-radius:16px;padding:14px 16px;border-inline-start:6px solid var(--orange);box-shadow:0 10px 24px -20px #0007}
+#coach .ic{font:800 22px Tajawal;color:var(--orange);line-height:1.2}
+#tip{margin:0;font-weight:500}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:20px 0}
+.btn.rec{background:linear-gradient(90deg,#f0587a,#ffab70)}
+.dot{width:12px;height:12px;border-radius:50%;background:#fff}
+.rec .dot{animation:p 1s infinite}@keyframes p{50%{opacity:.25}}
+#clock{font:800 22px Tajawal;font-variant-numeric:tabular-nums;color:var(--mute);margin-inline-start:auto}
+#heard{width:100%;min-height:70px;max-height:130px;border:1px dashed var(--line);border-radius:12px;padding:12px;background:var(--paper);font:20px/1.7 Amiri,serif;resize:vertical}
+.lbl{font-size:14px;color:var(--mute);margin:0 0 6px}
+.hb{margin-top:12px}.hb .lbl{margin:0 0 4px}
+@media(max-width:600px){#clock{margin-inline-start:0}
+ .sheet{max-height:36vh;padding:16px 18px;border-radius:14px}
+ #text{font-size:22px;line-height:1.95}
+ .ttl{font-size:20px}.note{display:none}
+ #heard{min-height:56px;max-height:90px;font-size:18px}
+ #coach{padding:10px 12px;margin-top:10px}#tip{font-size:15px}
+ .ctrl{margin:12px 0;gap:8px}.ctrl .btn{padding:10px 16px;min-height:44px}}
+</style>
+<section id="app" hidden>
+ <header>
+  <div><h2 class="t">اقرأ وأسمعك</h2><span id="hi"></span></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap"><label>الدرس: <select id="pick"></select></label><button class="btn ghost" id="exit">خروج</button></div>
+ </header>
+ <main>
+  <section class="sheet" aria-labelledby="ttl">
+   <p class="ttl" id="ttl"></p>
+   <p id="text"></p>
+   <p class="note" id="src">نص تدريبي كُتب لهذا التطبيق على نمط نصوص الصف السابع. اضغط أي كلمة لتسمع نطقها.</p>
+   <div id="paste" hidden>
+    <p class="lbl" id="pl"></p>
+    <textarea id="ptext" placeholder="الصق هنا فقرة من الدرس كما في الكتاب، مشكولة" style="width:100%;min-height:120px;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--paper);font:22px/1.8 Amiri,serif;color:var(--ink)"></textarea>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="psave">احفظ النص وابدأ</button><button class="btn ghost" id="pedit" hidden>عدّل النص</button></div>
+   </div>
+  </section>
+  <div class="hb">
+  <p class="lbl" id="hl">ما سمعته منك (يمكنك أيضًا الكتابة هنا إن لم يعمل الميكروفون):</p>
+  <textarea id="heard" aria-labelledby="hl"></textarea>
+  </div>
+  <div id="coach" aria-live="polite"><span class="ic">!</span><p id="tip">خذ نفسًا عميقًا، واقرأ النص بصوت واضح ومسموع. حين تكون مستعدًا اضغط «ابدأ القراءة».</p></div>
+  <div class="ctrl">
+   <button class="btn" id="mic"><span class="dot"></span><span id="micL">ابدأ القراءة</span></button>
+   <button class="btn ghost" id="check">صحّح قراءتي</button>
+   <button class="btn ghost" id="again">أعد المحاولة</button>
+   <span id="clock">00:00</span>
+  </div>
+
+<style>
+.recbox{background:#f1fbfa;border:1px solid #cdeee9;border-radius:16px;padding:14px 16px;margin:6px 0 4px}
+.res{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+.card{background:var(--paper);border-radius:16px;padding:16px;box-shadow:0 10px 24px -20px #0007}
+.big{font:800 clamp(34px,6vw,52px)/1 Tajawal;font-variant-numeric:tabular-nums}
+.c1 .big{color:var(--teal)}.c2 .big{color:var(--orange)}.c3 .big{color:var(--main)}
+.card small{display:block;color:var(--mute);font-size:14px;margin-top:6px}
+.wide{grid-column:1/-1}
+.notes{margin:8px 0 0;padding-inline-start:20px}
+.notes li{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.fix{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid var(--red);background:var(--redbg);color:var(--red);border-radius:16px;padding:10px 16px;min-width:110px;cursor:pointer;transition:transform .2s}
+.fix .fw{font:700 28px/1.4 Amiri,serif}
+.fix .spk{font:500 14px Tajawal;color:var(--ink);background:var(--paper);border-radius:999px;padding:2px 10px}
+.fix.play{transform:scale(1.08);border-color:var(--orange);box-shadow:0 0 0 4px #f9731655}
+@media(max-width:600px){.res{grid-template-columns:1fr 1fr}.res .c3{grid-column:1/-1}}
+</style>
+  <div class="recbox">
+   <button class="btn" id="recBtn" style="background:linear-gradient(90deg,#5ccfc0,#7fb8f0)">🎙️ سجّل قراءتي بصوتي</button>
+   <p id="recMsg" class="lbl" style="margin:8px 0">سجّل صوتك وأنت تقرأ، ثم استمع إليه لتقيّم قراءتك بنفسك.</p>
+   <audio id="play" controls hidden style="width:100%"></audio>
+   <ul id="self" class="notes" hidden><li>هل نطقت الحروف من مخارجها بوضوح؟</li><li>هل وقفت عند الفواصل والنقاط؟</li><li>هل ضبطت أواخر الكلمات ضبطًا صحيحًا؟</li><li>هل كانت سرعتك مناسبة، لا سريعة ولا بطيئة؟</li></ul>
+  </div>
+  <section class="res" id="res" hidden aria-live="polite">
+   <div class="card c1"><div class="big" id="acc">–</div><small>نسبة الدقة</small></div>
+   <div class="card c2"><div class="big" id="wcpm">–</div><small>كلمة صحيحة في الدقيقة</small></div>
+   <div class="card c3"><div class="big" id="cnt">–</div><small>كلمات صحيحة من مجموع النص</small></div>
+   <div class="card wide"><b>ملاحظاتي على قراءتك:</b><ul class="notes" id="notes"></ul></div>
+   <div class="card wide" id="missBox"><div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><b>كلمات أخطأت فيها: استمع إلى نطقها الصحيح، ثم ردّدها بصوتك</b><button class="btn" id="all">🔊 استمع إلى كل الكلمات</button></div><div class="chips" id="chips"></div></div>
+  </section>
+ </main>
+</section>
+
+<script>
+{
+const TEXTS=[
+ {t:"كيف يرى الخفاش في الظلام؟",s:"يَطِيرُ الْخُفَّاشُ فِي اللَّيْلِ الْمُظْلِمِ دُونَ أَنْ يَصْطَدِمَ بِشَيْءٍ، فَكَيْفَ يَفْعَلُ ذَلِكَ؟ إِنَّهُ يُطْلِقُ أَصْوَاتًا حَادَّةً لَا تَسْمَعُهَا آذَانُنَا، فَتَصْطَدِمُ بِالْأَشْيَاءِ وَتَرْتَدُّ إِلَيْهِ صَدًى. وَمِنْ هَذَا الصَّدَى يَعْرِفُ مَكَانَ الْجِدَارِ وَالشَّجَرَةِ وَالْحَشَرَةِ الَّتِي يُرِيدُ صَيْدَهَا. فَسُبْحَانَ الَّذِي جَعَلَ أُذُنَيْهِ عَيْنَيْنِ يُبْصِرُ بِهِمَا."},
+ {t:"الشجرة الطيبة",s:"زَرَعَ جَدِّي شَجَرَةَ لَيْمُونٍ أَمَامَ بَيْتِنَا، وَكَانَ يَسْقِيهَا كُلَّ صَبَاحٍ. كَبِرَتِ الشَّجَرَةُ، وَصَارَتْ تُعْطِينَا ثِمَارًا كَثِيرَةً، فَنُوَزِّعُهَا عَلَى جِيرَانِنَا بِفَرَحٍ."},
+ {t:"رحلة إلى الجبل الأخضر",s:"خَرَجْنَا فِي رِحْلَةٍ مَدْرَسِيَّةٍ إِلَى الْجَبَلِ الْأَخْضَرِ، فَرَأَيْنَا الْمُدَرَّجَاتِ الزِّرَاعِيَّةَ وَأَشْجَارَ الرُّمَّانِ. وَتَعَلَّمْنَا أَنَّ أَجْدَادَنَا بَنَوْهَا بِصَبْرٍ وَعَزِيمَةٍ."},
+ {t:"قيمة الوقت",s:"الْوَقْتُ أَثْمَنُ مَا يَمْلِكُهُ الْإِنْسَانُ، فَمَنْ نَظَّمَ يَوْمَهُ أَنْجَزَ أَعْمَالَهُ وَوَجَدَ وَقْتًا لِلرَّاحَةِ. أَمَّا مَنْ أَهْمَلَهُ فَيَنْدَمُ حِينَ لَا يَنْفَعُ النَّدَمُ."}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick=$('pick'),textEl=$('text'),heard=$('heard'),mic=$('mic'),micL=$('micL'),clock=$('clock'),tip=$('tip');
+let cur=0,words=[],nw=[],t0=0,t1=0,timer=null,dict=null,tts=null,listening=false,base='',lastTip='',student='',lastRes=null;
+
+const norm=w=>w.replace(/[ً-ٰٟـ]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ء/g,'').replace(/[^ء-ي]/g,'');
+const split=s=>s.split(/\s+/).filter(Boolean);
+const joinW=a=>{const o=[];for(let i=0;i<a.length;i++){if((a[i]==='و'||a[i]==='ف')&&a[i+1]){o.push(a[i]+a[i+1]);i++}else o.push(a[i])}return o};
+const bare=w=>w.replace(/[،.:؛!؟]/g,'');
+
+/* الغلاف: الدخول والخروج */
+try{$('who').value=localStorage.getItem('iqra-name')||''}catch(e){}
+$('enter').onclick=()=>{
+  student=$('who').value.trim();
+  if(!student){$('who').focus();$('who').placeholder='اكتب اسمك أولًا';return;}
+  try{localStorage.setItem('iqra-name',student)}catch(e){}
+  $('hi').textContent='أهلًا '+student+'، استعد للقراءة!';
+  $('cover').hidden=true;$('app').hidden=false;window.scrollTo(0,0);
+};
+$('who').addEventListener('keydown',e=>{if(e.key==='Enter')$('enter').click()});
+$('exit').onclick=()=>{
+  if(listening&&dict)dict.stop().catch(()=>{});setMic(false);clearInterval(timer);
+  const l=$('last');
+  if(lastRes){l.textContent='آخر محاولة لـ'+student+': «'+lastRes.t+'» بدقة '+lastRes.acc+'%. أحسنت على التدريب، نراك في المرة القادمة!';l.hidden=false;}
+  $('app').hidden=true;$('cover').hidden=false;window.scrollTo(0,0);
+};
+
+const LESSONS=[
+ ['الوحدة الأولى',[['قصة قارون',18],['الخفاش يبصر بأذنيه',25],['علامَ تقولين شكرًا؟',34]]],
+ ['الوحدة الثانية',[['جوهرة مسقط',44],['نسبية الآراء',53],['وتجلّت لي عُمان',60]]],
+ ['الوحدة الثالثة',[['حبّات البرتقال',66],['تقنيات الثورة الصناعية الرابعة',74],['رحلة إلى طوكيو',84]]],
+ ['الوحدة الرابعة',[['إسلام سعد',100],['من حيل النمل',110],['نسيم الصبح',115]]]
+];
+let lsn=null;
+const key=t=>'iqra-lesson-'+t;
+function getSaved(t){try{return localStorage.getItem(key(t))||''}catch(e){return ''}}
+pick.innerHTML='<optgroup label="نصوص تدريبية">'+TEXTS.map((x,i)=>`<option value="p${i}">${esc(x.t)}</option>`).join('')+'</optgroup>'+
+ LESSONS.map(([u,ls])=>`<optgroup label="${esc(u)}: دروس القراءة">`+ls.map(([t,pg])=>`<option value="l${esc(t)}|${pg}">${esc(t)} (ص ${pg})</option>`).join('')+'</optgroup>').join('');
+function choose(v){
+  if(v[0]==='p'){lsn=null;$('paste').hidden=true;$('src').textContent='نص تدريبي كُتب لهذا التطبيق على نمط نصوص الصف السابع. اضغط أي كلمة لتسمع نطقها.';load(+v.slice(1));return;}
+  const [t,pg]=v.slice(1).split('|');lsn={t,pg};
+  const saved=getSaved(t);
+  $('ttl').textContent=t;$('pl').textContent='درس «'+t+'» في كتاب لغتي الجميلة، صفحة '+pg+'. انسخ فقرة من الدرس (ثلاثة أسطر إلى ستة) والصقها هنا مرة واحدة، وسيحفظها التطبيق على هذا الجهاز.';
+  $('ptext').value=saved;$('src').textContent='المصدر: كتاب لغتي الجميلة للصف السابع، درس «'+t+'»، صفحة '+pg+'. اضغط أي كلمة لتسمع نطقها.';
+  if(saved){useText(t,saved)}else{$('paste').hidden=false;$('pedit').hidden=true;$('ptext').hidden=false;$('psave').hidden=false;textEl.innerHTML='';words=[];nw=[];}
+}
+function useText(t,s){$('paste').hidden=false;$('ptext').hidden=true;$('psave').hidden=true;$('pedit').hidden=false;$('pl').textContent='';
+  words=split(s);nw=words.map(norm);
+  textEl.innerHTML=words.map((w,k)=>`<span class="w" tabindex="0" data-k="${k}">${esc(w)}</span>`).join(' ');reset();}
+$('psave').onclick=()=>{const s=$('ptext').value.trim();if(!s){$('ptext').focus();return;}try{localStorage.setItem(key(lsn.t),s)}catch(e){}useText(lsn.t,s);};
+$('pedit').onclick=()=>{$('ptext').hidden=false;$('psave').hidden=false;$('pedit').hidden=true;$('pl').textContent='عدّل النص ثم اضغط «احفظ النص وابدأ».';$('ptext').focus();};
+function load(i){
+  cur=i;const x=TEXTS[i];$('ttl').textContent=x.t;
+  words=split(x.s);nw=words.map(norm);
+  textEl.innerHTML=words.map((w,k)=>`<span class="w" tabindex="0" data-k="${k}">${esc(w)}</span>`).join(' ');
+  reset();
+}
+function reset(){heard.value='';base='';t0=t1=0;clock.textContent='00:00';$('res').hidden=true;
+  textEl.querySelectorAll('.w').forEach(e=>e.classList.remove('ok','bad','now'));
+  setTip('خذ نفسًا عميقًا، واقرأ النص بصوت واضح ومسموع. حين تكون مستعدًا اضغط «ابدأ القراءة».');}
+pick.onchange=()=>choose(pick.value);
+
+const fmt=ms=>{const s=Math.round(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function startClock(){t0=Date.now();t1=0;clearInterval(timer);timer=setInterval(()=>clock.textContent=fmt(Date.now()-t0),250);}
+function stopClock(){if(t0&&!t1)t1=Date.now();clearInterval(timer);}
+function setMic(on){listening=on;mic.classList.toggle('rec',on);micL.textContent=on?'أنهيت القراءة':(dict?'ابدأ القراءة':'ابدأ المؤقت');}
+function setTip(s){if(s!==lastTip){lastTip=s;tip.textContent=s;}}
+
+/* مطابقة الكلمات بأطول تسلسل مشترك */
+/* مقارنة مرنة: تقبل الفروق البسيطة التي يسببها التعرف الآلي على الكلام */
+function lev(a,b){if(Math.abs(a.length-b.length)>2)return 9;let p=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c;}return p[b.length];}
+const stem=w=>w.replace(/^(و|ف)(?=..)/,'').replace(/^(ال|لل)(?=..)/,'');
+function eq(a,b){if(a===b)return true;if(!a||!b)return false;
+  const x=stem(a),y=stem(b);if(x===y)return true;
+  const L=Math.min(x.length,y.length);if(L>=4&&lev(x,y)<=1)return true;if(L>=7&&lev(x,y)<=2)return true;return false;}
+function align(a,b){
+  const n=a.length,m=b.length,d=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)d[i][j]=eq(a[i],b[j])?d[i+1][j+1]+1:Math.max(d[i+1][j],d[i][j+1]);
+  const ok=new Array(n).fill(false);let i=0,j=0;
+  while(i<n&&j<m){if(eq(a[i],b[j])){ok[i]=true;i++;j++}else if(d[i+1][j]>=d[i][j+1])i++;else j++;}
+  return ok;
+}
+
+/* ملاحظات حية أثناء القراءة */
+function coach(){
+  const said=split(heard.value).map(norm).filter(Boolean);
+  if(!said.length)return;
+  const ok=align(nw,said);let last=-1;ok.forEach((v,k)=>{if(v)last=k});
+  textEl.querySelectorAll('.w').forEach((s,k)=>s.classList.toggle('now',k===last+1));
+  {const nw0=textEl.querySelector('.w.now'),sh=textEl.closest('.sheet');if(nw0&&sh){const a=nw0.offsetTop-sh.offsetTop;if(a<sh.scrollTop+20||a>sh.scrollTop+sh.clientHeight-60)sh.scrollTop=Math.max(0,a-sh.clientHeight/3);}}
+  const skipped=[];for(let k=0;k<last;k++)if(!ok[k])skipped.push(bare(words[k]));
+  const secs=(Date.now()-t0)/1000,pace=secs>4?said.length/(secs/60):0;
+  const prev=last>=0?words[last]:'';
+  if(skipped.length)setTip('انتبه: يبدو أنك تجاوزت كلمة «'+skipped[skipped.length-1]+'». لا بأس، أكمل وسنتدرّب عليها بعد قليل.');
+  else if(pace>170)setTip('أنت سريع جدًا! تمهّل قليلًا حتى تنطق الحروف بوضوح.');
+  else if(/[،؛]$/.test(prev))setTip('أحسنت! عند الفاصلة خذ وقفة قصيرة، ثم تابع.');
+  else if(/[.!؟]$/.test(prev))setTip('ممتاز، انتهت جملة. خذ نفسًا وابدأ الجملة التالية بصوت واضح.');
+  else if(last>=nw.length-1)setTip('وصلت إلى آخر النص! اضغط «أنهيت القراءة» لترى نتيجتك.');
+  else setTip('قراءتك تسير بشكل جيد، استمر. الكلمة التالية: «'+bare(words[last+1])+'».');
+}
+
+mic.onclick=()=>{
+  if(!words.length){setTip('الصق نص الدرس أولًا، ثم اضغط «احفظ النص وابدأ».');return;}
+  if(!dict){heard.focus({preventScroll:true});if(!t0){startClock();setMic(false);setTip('بدأ المؤقت. اقرأ النص بصوت عالٍ، ثم اكتب ما قرأته واضغط «صحّح قراءتي».');}return;}
+  if(!listening){
+    reset();
+    const p=dict.start();setMic(true);startClock();setTip('أنا أسمعك الآن... ابدأ من أول كلمة: «'+bare(words[0])+'».');
+    p.catch(e=>{setMic(false);stopClock();
+      $('hl').textContent=(e&&e.code==='not_granted'?'لم يُسمح باستخدام الميكروفون. ':'تعذّر تشغيل الميكروفون. ')+'اكتب ما قرأته هنا ثم اضغط «صحّح قراءتي»:';});
+  }else{dict.stop().catch(()=>{}).finally(()=>{if(listening){setMic(false);grade();}});}
+};
+
+(async()=>{
+  try{dict=await claude.use('dictation');}catch(e){dict=null}
+  if(dict){
+    dict.onPartial(({text})=>{heard.value=(base+' '+text).trim();coach();});
+    dict.onFinal(({text})=>{base=(base+' '+text).trim();heard.value=base;coach();});
+    dict.onState(({state})=>{if(state==='idle'&&listening){setMic(false);grade();}});
+  }else{
+    setMic(false);
+    $('hl').textContent='الميكروفون غير متاح هنا. اقرأ النص، ثم اكتب ما قرأته أو اطلب من زميلك كتابته، واضغط «صحّح قراءتي»:';
+  }
+})();
+(async()=>{try{tts=await claude.use('tts');}catch(e){tts=null}})();
+
+function sayP(w){w=bare(w);
+  if(tts)return tts.speak(w,{language:'ar',rate:.7});
+  if(window.speechSynthesis)return new Promise((res,rej)=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(w);u.lang='ar-SA';u.rate=.7;const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;u.onend=res;u.onerror=rej;speechSynthesis.speak(u);});
+  return Promise.reject({code:'none'});}
+function say(w){sayP(w).catch(()=>{});}
+async function sayAll(list,btn){btn.disabled=true;for(const w of list){
+  const el=[...document.querySelectorAll('.fix')].find(x=>x.dataset.w===w);if(el)el.classList.add('play');
+  try{await sayP(w)}catch(e){}if(el)el.classList.remove('play');await new Promise(r=>setTimeout(r,500));}btn.disabled=false;}
+textEl.addEventListener('click',e=>{const s=e.target.closest('.w');if(s)say(s.textContent)});
+textEl.addEventListener('keydown',e=>{if(e.key==='Enter'){const s=e.target.closest('.w');if(s)say(s.textContent)}});
+$('chips').addEventListener('click',e=>{const c=e.target.closest('.fix');if(c)say(c.dataset.w)});
+$('all').onclick=()=>sayAll([...document.querySelectorAll('.fix')].map(x=>x.dataset.w),$('all'));
+
+function grade(){
+  stopClock();
+  const said=joinW(split(heard.value).map(norm).filter(Boolean));
+  if(!said.length){setTip('لم يصلني شيء بعد. اقرأ النص أو اكتب ما قرأته، ثم اضغط «صحّح قراءتي».');return;}
+  const ok=align(nw,said);
+  textEl.querySelectorAll('.w').forEach((s,k)=>{s.classList.remove('now');s.classList.toggle('ok',ok[k]);s.classList.toggle('bad',!ok[k]);});
+  const right=ok.filter(Boolean).length,total=words.length,acc=Math.round(right/total*100);
+  const ms=(t1||Date.now())-(t0||Date.now());
+  const wcpm=ms>3000?Math.round(right/(ms/60000)):null;
+  $('acc').textContent=acc+'%';$('wcpm').textContent=wcpm===null?'–':wcpm;$('cnt').textContent=right+' / '+total;
+  const miss=words.filter((w,k)=>!ok[k]).map(bare);
+  const notes=[];
+  notes.push(acc>=95?'دقتك ممتازة، نطقت كلمات النص كلها تقريبًا بشكل صحيح.':acc>=80?'دقتك جيدة جدًا، بقيت كلمات قليلة تحتاج إلى تدريب.':acc>=60?'دقتك متوسطة، استمع إلى نطق الكلمات الحمراء ثم أعد القراءة على مهل.':'تحتاج إلى مزيد من التدريب، فاستمع إلى الكلمات أولًا ثم اقرأ النص ببطء.');
+  if(wcpm!==null)notes.push(wcpm<60?'قراءتك بطيئة قليلًا، حاول أن تقرأ الكلمة كاملة دفعة واحدة بدل تقطيعها.':wcpm>160?'قراءتك سريعة، تمهّل لتهتم بالضبط والوقف عند علامات الترقيم.':'سرعتك في القراءة مناسبة، حافظ عليها.');
+  const head=ok.slice(0,3).filter(Boolean).length,tail=ok.slice(-4).filter(Boolean).length;
+  if(head<2)notes.push('ابدأ قراءتك من أول كلمة في النص، فقد فاتتك بعض كلمات البداية.');
+  if(tail<2&&acc<100)notes.push('حاول أن تكمل النص حتى آخره قبل أن تضغط «أنهيت القراءة».');
+  if(miss.some(w=>/ال/.test(w)))notes.push('انتبه للكلمات التي تبدأ بـ«ال»، وانطقها كاملة.');
+  notes.push('تذكير: التطبيق لا يميّز الحركات الإعرابية، فاطلب من معلمك أن يستمع إلى ضبطك للكلمات.');
+  $('notes').innerHTML=notes.map(n=>`<li>${esc(n)}</li>`).join('');
+  $('chips').innerHTML=miss.map(w=>`<button class="fix" data-w="${esc(w)}" aria-label="استمع إلى نطق ${esc(w)}"><span class="fw">${esc(w)}</span><span class="spk">🔊 استمع</span></button>`).join('');
+  $('missBox').hidden=!miss.length;
+  $('res').hidden=false;
+  setTip(miss.length?'انظر إلى الكلمات الحمراء أسفل الصفحة، واضغط «استمع» لتسمع نطقها الصحيح ثم ردّدها.':acc>=80?'أحسنت يا '+student+'! انظر إلى ملاحظاتي أسفل الصفحة.':'شكرًا على محاولتك يا '+student+'. اقرأ ملاحظاتي أسفل الصفحة ثم حاول مرة أخرى.');
+  lastRes={t:lsn?lsn.t:TEXTS[cur].t,acc};
+  $('res').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+heard.addEventListener('input',()=>{if(t0&&!listening)coach()});
+heard.addEventListener('focus',()=>{setTimeout(()=>{const sh=document.querySelector('#app .sheet');const hb=document.querySelector('.hb');if(sh&&hb)window.scrollTo({top:Math.max(0,hb.getBoundingClientRect().top+window.scrollY-sh.offsetHeight-8),behavior:'smooth'});},350)});
+
+{let mr=null,chunks=[],stream=null;const rb=$('recBtn'),rm=$('recMsg'),pl=$('play');
+ rb.onclick=async()=>{
+  if(mr&&mr.state==='recording'){mr.stop();return;}
+  if(!navigator.mediaDevices||!window.MediaRecorder){rm.textContent='تسجيل الصوت غير متاح في هذا المتصفح. افتح نسخة الملف في Chrome أو Edge أو Safari.';return;}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){rm.textContent='لم يُسمح بتسجيل الصوت هنا. افتح نسخة الملف على جهازك واسمح باستخدام الميكروفون.';return;}
+  chunks=[];mr=new MediaRecorder(stream);
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=()=>{const b=new Blob(chunks,{type:mr.mimeType||'audio/mp4'});pl.src=URL.createObjectURL(b);pl.hidden=false;$('self').hidden=false;
+   stream.getTracks().forEach(t=>t.stop());rb.textContent='🎙️ سجّل مرة أخرى';
+   rm.textContent='استمع إلى قراءتك، ثم أجب في نفسك عن هذه الأسئلة:';};
+  mr.start();rb.textContent='⏹ أوقف التسجيل';rm.textContent='جارٍ التسجيل... اقرأ النص بصوت واضح، ثم اضغط «أوقف التسجيل».';pl.hidden=true;$('self').hidden=true;
+ };}
+$('check').onclick=()=>{if(listening&&dict){mic.click();return;}grade();};
+$('again').onclick=()=>{if(listening&&dict)dict.stop().catch(()=>{});setMic(false);clearInterval(timer);reset();};
+load(0);
+}
+</script>
+</body>
+</html>
