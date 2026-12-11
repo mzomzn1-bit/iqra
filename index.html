@@ -157,6 +157,7 @@ main{max-width:1000px;margin:auto;padding:8px max(5vw,16px) 40px}
    <button class="btn" id="mic"><span class="dot"></span><span id="micL">ابدأ القراءة</span></button>
    <button class="btn ghost" id="check">صحّح قراءتي</button>
    <button class="btn ghost" id="again">أعد المحاولة</button>
+   <label style="display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px"><input type="checkbox" id="withRec" checked style="width:22px;height:22px"> سجّل صوتي مع التصحيح</label>
    <span id="clock">00:00</span>
   </div>
 
@@ -308,10 +309,10 @@ mic.onclick=()=>{
   if(!dict){heard.focus({preventScroll:true});if(!t0){startClock();setMic(false);setTip('بدأ المؤقت. اقرأ النص بصوت عالٍ، ثم اكتب ما قرأته واضغط «صحّح قراءتي».');}return;}
   if(!listening){
     reset();
-    const p=dict.start();setMic(true);startClock();setTip('أنا أسمعك الآن... ابدأ من أول كلمة: «'+bare(words[0])+'».');
+    const p=dict.start();setMic(true);startClock();if($('withRec').checked&&window.__recStart)setTimeout(()=>window.__recStart(),400);setTip('أنا أسمعك الآن... ابدأ من أول كلمة: «'+bare(words[0])+'».');
     p.catch(e=>{setMic(false);stopClock();
       $('hl').textContent=(e&&e.code==='not_granted'?'لم يُسمح باستخدام الميكروفون. ':'تعذّر تشغيل الميكروفون. ')+'اكتب ما قرأته هنا ثم اضغط «صحّح قراءتي»:';});
-  }else{dict.stop().catch(()=>{}).finally(()=>{if(listening){setMic(false);grade();}});}
+  }else{if(window.__recStop)window.__recStop();dict.stop().catch(()=>{}).finally(()=>{if(listening){setMic(false);grade();}});}
 };
 
 (async()=>{
@@ -319,7 +320,7 @@ mic.onclick=()=>{
   if(dict){
     dict.onPartial(({text})=>{heard.value=(base+' '+text).trim();coach();});
     dict.onFinal(({text})=>{base=(base+' '+text).trim();heard.value=base;coach();});
-    dict.onState(({state})=>{if(state==='idle'&&listening){setMic(false);grade();}});
+    dict.onState(({state})=>{if(state==='idle'&&listening){if(window.__recStop)window.__recStop();setMic(false);grade();}});
   }else{
     setMic(false);
     $('hl').textContent='الميكروفون غير متاح هنا. اقرأ النص، ثم اكتب ما قرأته أو اطلب من زميلك كتابته، واضغط «صحّح قراءتي»:';
@@ -371,6 +372,13 @@ heard.addEventListener('input',()=>{if(t0&&!listening)coach()});
 heard.addEventListener('focus',()=>{setTimeout(()=>{const sh=document.querySelector('#app .sheet');const hb=document.querySelector('.hb');if(sh&&hb)window.scrollTo({top:Math.max(0,hb.getBoundingClientRect().top+window.scrollY-sh.offsetHeight-8),behavior:'smooth'});},350)});
 
 {let mr=null,chunks=[],stream=null;const rb=$('recBtn'),rm=$('recMsg'),pl=$('play');
+ window.__recStart=async()=>{if(mr&&mr.state==='recording')return;if(!navigator.mediaDevices||!window.MediaRecorder)return;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){return;}
+  chunks=[];mr=new MediaRecorder(stream);mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  mr.onstop=()=>{const b=new Blob(chunks,{type:mr.mimeType||'audio/mp4'});pl.src=URL.createObjectURL(b);pl.hidden=false;$('self').hidden=false;stream.getTracks().forEach(t=>t.stop());
+   rm.textContent='هذا تسجيل قراءتك التي صحّحها التطبيق. استمع إليه وقارنه بالكلمات الملوّنة في النص، ثم أجب عن هذه الأسئلة:';rb.textContent='🎙️ سجّل مرة أخرى';};
+  mr.start();pl.hidden=true;$('self').hidden=true;rm.textContent='يُسجَّل صوتك الآن مع التصحيح...';};
+ window.__recStop=()=>{if(mr&&mr.state==='recording')mr.stop();};
  rb.onclick=async()=>{
   if(mr&&mr.state==='recording'){mr.stop();return;}
   if(!navigator.mediaDevices||!window.MediaRecorder){rm.textContent='تسجيل الصوت غير متاح في هذا المتصفح. افتح نسخة الملف في Chrome أو Edge أو Safari.';return;}
