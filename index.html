@@ -77,6 +77,8 @@ window.claude={use:async n=>{
     <div class="box out"><h2>للخروج</h2><ol><li>اضغط «أنهيت القراءة» لترى نتيجتك.</li><li>اضغط «خروج» أعلى الصفحة.</li><li>ستعود إلى الغلاف، ومعك ملخّص آخر محاولة.</li></ol></div>
    </div>
    <div class="name"><input id="who" placeholder="اسم الطالب" aria-label="اسم الطالب" autocomplete="off"><button class="btn" id="enter">ادخل إلى القراءة</button></div>
+   <p id="capacity" class="lead" style="font-size:14px;margin-top:10px">عدد المسجلين: جارٍ التحميل…</p>
+   <button class="btn" id="adminOpen" type="button" style="margin-top:8px;background:#fff;color:var(--main);border:1px solid var(--line)">دخول المعلمة</button>
    <p id="last" class="lead" style="font-size:15px" hidden></p>
   </div>
   <svg class="art" viewBox="0 0 400 340" role="img" aria-label="كتاب مفتوح تخرج منه موجات صوت ملوّنة">
@@ -132,7 +134,25 @@ main{max-width:1000px;margin:auto;padding:8px max(5vw,16px) 40px}
  #coach{padding:10px 12px;margin-top:10px}#tip{font-size:15px}
  .ctrl{margin:12px 0;gap:8px}.ctrl .btn{padding:10px 16px;min-height:44px}}
 </style>
-<section id="app" hidden>
+
+<section id="adminPanel" hidden style="max-width:900px;margin:20px auto;padding:20px;background:#fff;border:1px solid #ddd;border-radius:18px">
+ <h2>لوحة تحكم المعلمة</h2>
+ <div id="adminLogin">
+  <p>سجّلي الدخول بالبريد وكلمة المرور.</p>
+  <input id="adminEmail" type="email" placeholder="البريد الإلكتروني" value="Mzomzn1@gmail.com" style="padding:12px;width:100%;margin:6px 0">
+  <input id="adminPassword" type="password" placeholder="كلمة المرور" style="padding:12px;width:100%;margin:6px 0">
+  <button class="btn" id="adminSignIn" type="button">دخول</button>
+ </div>
+ <div id="adminDash" hidden>
+  <p id="adminCount"></p>
+  <button class="btn" id="adminRefresh" type="button">تحديث القائمة</button>
+  <button class="btn" id="adminSignOut" type="button">تسجيل الخروج</button>
+  <div id="studentList" style="margin-top:16px;overflow-x:auto"></div>
+ </div>
+ <p id="adminMsg" role="status"></p>
+ <button class="btn" id="adminClose" type="button" style="margin-top:10px;background:#eee;color:#333">إغلاق</button>
+</section>
+\n<section id="app" hidden>
  <header>
   <div><h2 class="t">اقرأ وأسمعك</h2><span id="hi"></span></div>
   <div style="display:flex;gap:10px;flex-wrap:wrap"><label>الدرس: <select id="pick"></select></label><button class="btn ghost" id="exit">خروج</button></div>
@@ -395,5 +415,117 @@ $('again').onclick=()=>{if(listening&&dict)dict.stop().catch(()=>{});setMic(fals
 load(0);
 }
 </script>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+(() => {
+ const cfg = {
+  apiKey:"AIzaSyBgLEs1JzoA96-tzF_nrLgnaMRdFu8Rsgg",
+  authDomain:"iqra-oman.firebaseapp.com",
+  projectId:"iqra-oman",
+  storageBucket:"iqra-oman.firebasestorage.app",
+  messagingSenderId:"132330805821",
+  appId:"1:132330805821:web:6ffb2fd5ec45e9a4c12854",
+  measurementId:"G-619C7SQRM5"
+ };
+ if (!firebase.apps.length) firebase.initializeApp(cfg);
+ const auth=firebase.auth(), db=firebase.firestore();
+ const $=id=>document.getElementById(id), adminEmail="Mzomzn1@gmail.com";
+ const norm=s=>String(s||"").trim().replace(/\s+/g," ").toLowerCase();
+ const docId=s=>btoa(unescape(encodeURIComponent(norm(s)))).replace(/[+/=]/g,"_");
+ const say=s=>$("adminMsg").textContent=s;
+ let admin=false;
+ async function ensureAnon(){
+   if(!auth.currentUser) await auth.signInAnonymously();
+ }
+ async function refreshCount(){
+   try{
+    const d=await db.collection("meta").doc("capacity").get();
+    const n=d.exists?(d.data().count||0):(await db.collection("students").get()).size;
+    $("capacity").textContent=`عدد المسجلين: ${n} / 700`;
+   }catch(e){$("capacity").textContent="تعذر تحميل عدد المسجلين؛ تحققي من إعدادات Firebase.";}
+ }
+ $("adminOpen").onclick=()=>{$("adminPanel").hidden=false;$("adminPanel").scrollIntoView({behavior:"smooth"});};
+ $("adminClose").onclick=()=>$("adminPanel").hidden=true;
+ $("enter").onclick=async()=>{
+   const name=$("who").value.trim();
+   if(!name){$("who").focus();$("who").placeholder="اكتب اسمك أولًا";return;}
+   const btn=$("enter");btn.disabled=true;btn.textContent="جارٍ التحقق…";
+   try{
+    await ensureAnon();
+    const id=docId(name), ref=db.collection("students").doc(id), countRef=db.collection("meta").doc("capacity");
+    await db.runTransaction(async tx=>{
+      const sr=await tx.get(ref), cr=await tx.get(countRef);
+      if(sr.exists){
+        if(sr.data().uid===auth.currentUser.uid) return;
+        throw new Error("هذا الاسم مسجل مسبقًا. تواصل مع المعلمة إذا كان الاسم لك.");
+      }
+      const count=cr.exists?(cr.data().count||0):0;
+      if(count>=700) throw new Error("اكتمل العدد المسموح به (700 طالب). التسجيل مغلق.");
+      tx.set(countRef,{count:count+1,updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+      tx.set(ref,{name,normalizedName:norm(name),uid:auth.currentUser.uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    });
+    localStorage.setItem("iqra-name",name);
+    $("hi").textContent="أهلًا "+name+"، استعد للقراءة!";
+    $("cover").hidden=true;$("app").hidden=false;window.scrollTo(0,0);
+    await refreshCount();
+   }catch(e){alert(e.message||"تعذر التسجيل. تحققي من اتصال الإنترنت وإعدادات Firebase.");}
+   finally{btn.disabled=false;btn.textContent="ادخل إلى القراءة";}
+ };
+ $("adminSignIn").onclick=async()=>{
+  const email=$("adminEmail").value.trim(), password=$("adminPassword").value;
+  try{
+   const cred=await auth.signInWithEmailAndPassword(email,password);
+   if((cred.user.email||"").toLowerCase()!==adminEmail.toLowerCase()){
+    await auth.signOut();throw new Error("هذا الحساب غير مخوّل للوحة المعلمة.");
+   }
+   admin=true;$("adminLogin").hidden=true;$("adminDash").hidden=false;
+   await loadStudents();
+  }catch(e){say(e.message||"تعذر تسجيل الدخول.");}
+ };
+ async function loadStudents(){
+  if(!admin)return;
+  try{
+   const snap=await db.collection("students").orderBy("createdAt","desc").get();
+   const n=snap.size;$("adminCount").textContent=`عدد الطلبة: ${n} / 700`;
+   $("capacity").textContent=`عدد المسجلين: ${n} / 700`;
+   const wrap=$("studentList");
+   if(!n){wrap.textContent="لا يوجد طلبة مسجلون حتى الآن.";return;}
+   wrap.innerHTML="";
+   const table=document.createElement("table");table.style.cssText="width:100%;border-collapse:collapse";
+   table.innerHTML="<thead><tr><th>اسم الطالب</th><th>تاريخ التسجيل</th><th>إجراءات</th></tr></thead>";
+   const body=document.createElement("tbody");
+   snap.forEach(doc=>{
+    const d=doc.data(),tr=document.createElement("tr"),name=document.createElement("td"),date=document.createElement("td"),actions=document.createElement("td");
+    name.textContent=d.name||"";date.textContent=d.createdAt?.toDate?d.createdAt.toDate().toLocaleDateString("ar-OM"):"—";
+    const edit=document.createElement("button");edit.textContent="تعديل";edit.onclick=async()=>{
+      const v=prompt("اكتبي الاسم الصحيح:",d.name||"");if(!v||!v.trim())return;
+      const newName=v.trim(),newId=docId(newName);
+      try{
+       if(newId!==doc.id){const nr=db.collection("students").doc(newId);await db.runTransaction(async tx=>{
+        const exists=await tx.get(nr);if(exists.exists)throw new Error("الاسم موجود مسبقًا.");
+        tx.set(nr,{...d,name:newName,normalizedName:norm(newName),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});tx.delete(doc.ref);
+       });}else{await doc.ref.update({name:newName,normalizedName:norm(newName)});}
+       await loadStudents();
+      }catch(e){say(e.message);}
+    };
+    const del=document.createElement("button");del.textContent="حذف";del.style.marginInlineStart="6px";del.onclick=async()=>{
+      if(!confirm("هل تريدين حذف "+(d.name||"هذا الطالب")+"؟"))return;
+      try{await db.runTransaction(async tx=>{const cr=await tx.get(db.collection("meta").doc("capacity"));tx.delete(doc.ref);if(cr.exists)tx.update(cr.ref,{count:Math.max(0,(cr.data().count||0)-1)});});await loadStudents();}catch(e){say(e.message);}
+    };
+    actions.append(edit,del);tr.append(name,date,actions);body.append(tr);
+   });
+   table.append(body);wrap.append(table);
+  }catch(e){say("تعذر تحميل القائمة: "+e.message);}
+ }
+ $("adminRefresh").onclick=loadStudents;
+ $("adminSignOut").onclick=async()=>{admin=false;await auth.signOut();$("adminDash").hidden=true;$("adminLogin").hidden=false;say("تم تسجيل الخروج.");};
+ refreshCount();
+})();
+</script>
+
 </body>
 </html>
